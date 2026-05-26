@@ -1,0 +1,43 @@
+# include /path/to/bof/evtxsearch.cna
+# evtxsearch <channel-or-evtx> <pattern> [max-scan] [max-print]
+
+alias evtxsearch {
+    local('$arch $file $handle $data $args $channel $pattern $maxscan $maxprint');
+
+    if (size(@_) < 4) {
+        berror($1, "usage: evtxsearch <channel-or-evtx-path> <pattern> [max-scan] [max-print]");
+        return;
+    }
+
+    $channel = $2;
+    $pattern = $3;
+    $maxscan = 0;
+    $maxprint = 0;
+    if (size(@_) >= 5) { $maxscan = parseNumber($4, 10); }
+    if (size(@_) >= 6) { $maxprint = parseNumber($5, 10); }
+
+    $arch = barch($1);
+    $file = script_resource("evtxsearch." . $arch . ".o");
+    $handle = openf($file);
+    if ($handle == $null) {
+        berror($1, "missing BOF: " . $file);
+        return;
+    }
+    $data = readb($handle, -1);
+    closef($handle);
+    if (strlen($data) == 0) {
+        berror($1, "empty BOF: " . $file);
+        return;
+    }
+
+    btask($1, "evtxsearch $channel pattern=$pattern");
+    $args = bof_pack($1, "ZZii", $channel, $pattern, $maxscan, $maxprint);
+    beacon_inline_execute($1, $data, "go", $args);
+}
+
+beacon_command_register(
+    "evtxsearch",
+    "Search event log <EventData> for a substring; print matching XML.",
+    "evtxsearch <channel-or-evtx> <pattern> [max-scan] [max-print]\n" .
+    "  0 = unlimited for max-scan / max-print\n"
+);
